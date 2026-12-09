@@ -45,8 +45,13 @@ maintain() {
 		kubectl uncordon -- "$node"
 		echo "Node $node ready for workloads"
 		;;
+	untaint)
+		node="${2:?usage: kubectl maintain untaint <node>}"
+		kubectl taint node -- "$node" "${taint}:NoExecute-"
+		echo "NoExecute taint removed for node $node"
+		;;
 	*)
-		echo "usage: kubectl maintain {start|stop} <node>" >&2
+		echo "usage: kubectl maintain {start|stop|untaint} <node>" >&2
 		return 1
 		;;
 	esac
@@ -57,12 +62,12 @@ maintain_complete() {
 	trap 'echo :4' EXIT # BashCompDirectiveNoFileComp - disable filename completion
 	local nodes_jq='.items[] | select(.spec.taints // [] | map(.key) | index("%s")%s) | .metadata.name'
 	case "$#" in
-	1) printf '%s\n' start stop ;;
+	1) printf '%s\n' start stop untaint ;;
 	2)
 		# shellcheck disable=SC2059 # I have format strings in the var
 		if [[ "$1" == start ]]; then
 			printf -v jq "$nodes_jq" "$taint" ' | not'
-		elif [[ "$1" == stop ]]; then
+		elif [[ "$1" =~ ^(stop|untaint)$ ]]; then
 			printf -v jq "$nodes_jq" "$taint" ''
 		else
 			return 1
